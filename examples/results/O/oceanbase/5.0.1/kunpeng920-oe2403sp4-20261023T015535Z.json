@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.5",
+  "schema_version": "0.6",
   "software": "oceanbase",
   "version": "5.0.1",
   "hardware": "kunpeng920",

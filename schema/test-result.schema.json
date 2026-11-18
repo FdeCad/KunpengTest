@@ -22,7 +22,7 @@
   "properties": {
     "schema_version": {
       "type": "string",
-      "const": "0.5",
+      "const": "0.6",
       "description": "数据契约版本。新增可选字段升 minor，破坏性变更升 major。"
     },
     "software": {
@@ -101,6 +101,12 @@
       "type": "string",
       "format": "uri",
       "description": "CI Job 地址，可选。"
+    },
+    "install_method": {
+      "type": "string",
+      "enum": ["source", "binary", "unknown"],
+      "default": "unknown",
+      "description": "本次测试使用的安装方式：source=从上游源码构建，binary=上游发布包，unknown=无法从 PR 标题确定。"
     },
     "extensions": {
       "type": "object",

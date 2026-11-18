@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.5",
+  "schema_version": "0.6",
   "software": "redis",
   "version": "8.10.2",
   "hardware": "kunpeng920",

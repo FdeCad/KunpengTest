@@ -111,7 +111,7 @@ def check_result(path: Path, data: dict) -> None:
         "test_time", "finished_at", "run_status",
         "display", "CI_passed", "PR_merged", "prid",
         "upstream_supported", "unsupported_reasons", "test_cases",
-        "job_url", "extensions",
+        "job_url", "install_method", "extensions",
     }
     check_keys(data, allowed, where)
 
@@ -123,8 +123,8 @@ def check_result(path: Path, data: dict) -> None:
         if key not in data:
             err(f"{where}: missing required field {key}")
 
-    if data.get("schema_version") != "0.5":
-        err(f"{where}.schema_version: expected '0.5'")
+    if data.get("schema_version") != "0.6":
+        err(f"{where}.schema_version: expected '0.6'")
 
     software = data.get("software")
     if not isinstance(software, str) or not SOFTWARE_RE.match(software):
@@ -152,6 +152,10 @@ def check_result(path: Path, data: dict) -> None:
     run_status = data.get("run_status", "completed")
     if run_status not in RUN_STATUS:
         err(f"{where}.run_status: invalid value {run_status!r}")
+
+    install_method = data.get("install_method", "unknown")
+    if install_method not in {"source", "binary", "unknown"}:
+        err(f"{where}.install_method: invalid value {install_method!r}")
 
     for flag in ("display", "CI_passed", "PR_merged"):
         if flag in data and not isinstance(data[flag], bool):

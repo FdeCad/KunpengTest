@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.5",
+  "schema_version": "0.6",
   "software": "gcc",
   "version": "16.2.0",
   "hardware": "kunpeng920",

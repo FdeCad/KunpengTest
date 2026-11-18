@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.5",
+  "schema_version": "0.6",
   "software": "folly",
   "version": "2026.10.12.00",
   "hardware": "kunpeng920",

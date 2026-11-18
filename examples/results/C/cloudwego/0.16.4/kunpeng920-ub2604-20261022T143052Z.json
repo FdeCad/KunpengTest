@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.5",
+  "schema_version": "0.6",
   "software": "cloudwego",
   "version": "0.16.4",
   "hardware": "kunpeng920",

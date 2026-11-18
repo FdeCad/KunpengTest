@@ -40,7 +40,7 @@ O/openjdk/28_19/kunpeng920-oe2403sp4-20261022T155634Z.json
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `schema_version` | 是 | 固定 `"0.5"` |
+| `schema_version` | 是 | 固定 `"0.6"` |
 | `software` / `version` | 是 | 应用名 / 应用版本，需与目录一致 |
 | `hardware` | 是 | `kunpeng920` / `kunpeng950`，需与文件名一致 |
 | `os` | 是 | 被测 OS 简写，如 `oe2403sp4`、`ub2604` |
@@ -54,6 +54,7 @@ O/openjdk/28_19/kunpeng920-oe2403sp4-20261022T155634Z.json
 | `upstream_supported` | 是 | 上游官方是否支持鲲鹏 / aarch64；`false` 时需在 `unsupported_reasons` 说明原因 |
 | `unsupported_reasons` | 是 | 原因列表；`upstream_supported=false` 时至少 1 条，`true` 时必须为 `[]` |
 | `test_cases` | 是 | 用例列表，允许为空（未执行到用例阶段，例如安装失败或 `aborted/error`） |
+| **`install_method`** | 否 | **新增**：`source` / `binary` / `unknown`，由 CI 从 PR 标题提取；缺失按 `unknown` |
 
 用例结果 `result` 取值：`pass` / `fail` / `skip` / `blocked` / `error`。
 

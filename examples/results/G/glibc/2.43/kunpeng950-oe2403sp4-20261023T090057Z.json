@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.5",
+  "schema_version": "0.6",
   "software": "glibc",
   "version": "2.43",
   "hardware": "kunpeng950",

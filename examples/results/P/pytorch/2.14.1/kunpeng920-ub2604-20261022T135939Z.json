@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.5",
+  "schema_version": "0.6",
   "software": "pytorch",
   "version": "2.14.1",
   "hardware": "kunpeng920",

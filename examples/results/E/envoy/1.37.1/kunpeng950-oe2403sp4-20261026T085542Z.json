@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.5",
+  "schema_version": "0.6",
   "software": "envoy",
   "version": "1.37.1",
   "hardware": "kunpeng950",
