@@ -204,9 +204,9 @@ C1 导出上游 `L1` 一条证据；`L3` 的 openEuler 镜像若存在，另带�
 |---|---|---|---|
 | `schema_version` | string | 是 | 如 `1.1` |
 | `request_id` | string | 是 | 幂等键，一次实测一个 |
-| `software` | object | 是 | `name`、`repo_url`、`raw_category`、`oss_map_id` |
-| `version` | object | 是 | `value`、`type`（`latest_release` / `watched`）、`display` |
-| `upstream_evidence` | object | 是 | `support_level`（`L1`）、`computed_by`、`evaluated_at`、`evidence`（单个对象） |
+| `software` | object | 是 | `name`、`repo_url` |
+| `version` | object | 是 | `value`、`type`（`latest_release` / `watched`）|
+| `upstream_evidence` | object | 是 | `support_level`（`L1`）、`evaluated_at`、`evidence`（单个对象） |
 | `l3_evidence` | object | 否 | L3 openEuler 镜像证据；`result = supported` 表示该版本已在 docker 仓库存在，无则 null |
 | `install_candidates` | array | 是 | 每项含 `type`（`source` / `binary`）、`url`、`artifact`、`arch` |
 
