@@ -5,7 +5,7 @@
 | 文档编号 | KP-TEST-RD-001 |
 | 版本 | V1.1 |
 | 日期 | 2026-12-15 |
-| 状态 | 整理稿（已按现行 CI 代码与报告数据刷新，待评审） |
+| 状态 | 整理稿 |
 | 范围 | CI（C 侧）：Docker 镜像流水线与 conda 生态包流水线的触发、构建/安装、功能测试、报告生成与发布、门禁、合入报告 |
 | 关联 | [机制说明](README.md) · [架构设计](architecture.md) · [上游问题发现需求](../upstream-issue-discovery/requirements.md) · 现行代码：[eulerpublisher@arm-report-index](https://atomgit.com/m0_46560176/eulerpublisher/tree/arm-report-index)、[conda-ecopkgs/check.sh](https://raw.gitcode.com/m0_46560176/conda-ecopkgs/raw/master/scripts/check.sh) · 报告：[upstream-dashboard@KunpengTest](https://github.com/opensourceways/upstream-dashboard/tree/KunpengTest) |
 
