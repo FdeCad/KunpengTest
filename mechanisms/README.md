@@ -22,20 +22,6 @@
 - **上游问题发现机制**：持续回答「上游是否真的支持鲲鹏」。它巡检新版本、采集上游官方支持证据、驱动实测、合成等级，并把「声明支持但实测不通过」「依赖本地补丁」「上游缺陷」等问题识别出来，推进到通知、判定、上游 PR 和复核。
 - **软件在鲲鹏上的实测机制**：持续回答「这个软件在鲲鹏上到底能不能按上游方式跑通」。它由**两条独立 CI 流水线**组成——Docker 镜像流水线与 conda 生态包流水线——在鲲鹏节点上执行安装/功能测试，用统一报告契约产出结果并写入同一个报告目录，作为 CI 门禁和看板判级的事实来源。
 
-## 现行运行入口（实际）
-
-| 对象 | 地址 | 说明 |
-|---|---|---|
-| Docker 镜像 CI 代码 | <https://atomgit.com/m0_46560176/eulerpublisher/tree/arm-report-index> | fork 的 `arm-report-index` 分支；`eulerpublisher` 上游本身是通用镜像构建/发布工具，该分支新增鲲鹏本地测试 + 报告 + 补丁分类 |
-| └ check 入口 | `update/container/app/build.sh` → `update.py -op check` | 由 Jenkins aarch64/x86 job 调用 |
-| └ push（合入）入口 | `update/container/app/push.sh` → `update.py -op push` | 仅在 PR 合入（`state=merged`）时执行 |
-| └ 核心模块 | `update/container/app/`：`update.py`、`armflow.py`、`imageops.py`、`testrunner.py`、`testonly.py`、`source_rules.py`、`report.py`、`report_repo.py`、`format.py`、`constants.py` | 详见[实测机制说明](kunpeng-runtime-testing/README.md) |
-| Conda CI 入口 | <https://raw.gitcode.com/m0_46560176/conda-ecopkgs/raw/master/scripts/check.sh> | 仓库 <https://gitcode.com/m0_46560176/conda-ecopkgs>（fork `master`）；`check.sh` 克隆 `CI_CODE_REPO_SLUG:-m0_46560176/conda-ecopkgs` 后执行 `scripts/update.py` |
-| └ 核心脚本 | `scripts/update.py`、`scripts/verify.sh`、`scripts/test-runner.py`、`docs/ci-env-vars.md` | 验证容器固定为 `openeuler/conda:25.1.1-<os>` |
-| 测试报告仓库 | <https://github.com/opensourceways/upstream-dashboard/tree/KunpengTest> | 分支 `KunpengTest`；CI 直接写正式目录，不再有 `KunpengTest-pr` 分支 |
-| └ 报告目录（现行） | `openeuler-docker-images-test/<首字母小写>/<software>/<version>/<hardware>-<os>-<ts>[-merged].json` | Docker 镜像与 conda 包**共用**；`<首字母小写>` 如 `a`、`z`、`3` |
-| └ 历史目录 | `openeuler-conda-test/` | 旧版 conda 报告目录（首字母大写、含 `extensions`，仅历史数据） |
-
 ## 文档地图
 
 | 机制 | 文档 | 内容 |
