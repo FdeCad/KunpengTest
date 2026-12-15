@@ -9,7 +9,7 @@
 | 配图 | 原始图见 `docs/上游看板用例.svg`、`组件图.svg`、`Autopilot.svg`、`自动升级组件图.svg`、`组件时序图.svg`、`自动升级时序图.svg`、`部署视图.svg`、`CI.svg` |
 | 关联 | [机制说明](README.md) · [需求分析](requirements.md) · [实测机制架构](../kunpeng-runtime-testing/architecture.md) |
 
-> 本文在原始设计稿基础上做两件事：① 按「发现 → 判定 → 跟踪」主线重组 4+1 视图；② 补充上游问题进入人工跟踪后的视图（原始 4+1 稿未覆盖）。字段级契约的完整定义仍以 [architecture-4plus1.md](../architecture-4plus1.md) 为准。
+> 本文在原始设计稿基础上做两件事：① 按「发现 → 判定 → 跟踪」主线重组 4+1 视图；② 补充上游问题进入人工跟踪后的视图（原始 4+1 稿未覆盖）。字段级契约的完整定义仍以 [architecture-4plus1.md](../../docs/architecture-4plus1.md) 为准。
 
 ---
 
@@ -179,7 +179,7 @@ flowchart LR
 }
 ```
 
-完整字段（含 `ci_workflows[].runs[].jobs[]`、`l3_evidence`）与 Mongoose 示例见 [architecture-4plus1.md 第 5.2 节](../architecture-4plus1.md)。
+完整字段（含 `ci_workflows[].runs[].jobs[]`、`l3_evidence`）与 Mongoose 示例见 [architecture-4plus1.md 第 5.2 节](../../docs/architecture-4plus1.md)。
 
 ### 4.4 C2 仓库约定
 
@@ -353,7 +353,7 @@ sequenceDiagram
 | 实测 T | 顺序：人工 `not_applicable` → 版本对齐 → 构建结果 → 测试结果 → 合入状态 → 是否修改上游源码；主环境 `aarch64 + oe2403sp4 + kunpeng920`；merged 报告优先 |
 | 当前 C | `T=supported → D∪{L1}`；`T=not_access → D−{L1}`（空则 `L5`）；其余 `T → D` |
 
-完整定义见 [机制说明第 2 章](README.md#2-问题从哪里来) 与 [architecture-4plus1.md 第 8 章](../architecture-4plus1.md)。
+完整定义见 [机制说明第 2 章](README.md#2-问题从哪里来) 与 [architecture-4plus1.md 第 8 章](../../docs/architecture-4plus1.md)。
 
 ---
 
@@ -391,4 +391,4 @@ sequenceDiagram
 | 主环境扩展 | 950 / Ubuntu 是否参与判级需产品确认 | P2 |
 | 可观测 | 巡检、任务、摄入、判级的指标与告警 | P1 |
 
-原始 4+1 视图与全部字段级契约见 [architecture-4plus1.md](../architecture-4plus1.md)；现行 CI 与报告仓库见 [总览运行入口](../README.md#现行运行入口实际) 与 [实测机制架构](../kunpeng-runtime-testing/architecture.md)。
+原始 4+1 视图与全部字段级契约见 [architecture-4plus1.md](../../docs/architecture-4plus1.md)；现行 CI 与报告仓库见 [总览运行入口](../README.md#现行运行入口实际) 与 [实测机制架构](../kunpeng-runtime-testing/architecture.md)。

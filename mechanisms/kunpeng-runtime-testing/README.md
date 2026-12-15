@@ -1,6 +1,6 @@
 # 软件在鲲鹏上的实测机制
 
-> 配套文档：[需求分析](requirements.md) · [架构设计](architecture.md) · 原始设计：[design-kunpeng-functional-test-v0.5.md](../design-kunpeng-functional-test-v0.5.md)、[upstream-issue-handling.md](../upstream-issue-handling.md) · 契约：[test-result.schema.json](../../schema/test-result.schema.json) · 报告仓库：[KunpengTest 分支 README](https://github.com/opensourceways/upstream-dashboard/blob/KunpengTest/README.md)
+> 配套文档：[需求分析](requirements.md) · [架构设计](architecture.md) · 原始设计：[design-kunpeng-functional-test-v0.5.md](../../docs/design-kunpeng-functional-test-v0.5.md)、[upstream-issue-handling.md](../../docs/upstream-issue-handling.md) · 契约：[test-result.schema.json](../../schema/test-result.schema.json) · 报告仓库：[KunpengTest 分支 README](https://github.com/opensourceways/upstream-dashboard/blob/KunpengTest/README.md)
 >
 > 更新：2026-12-15。本文按**现行 CI 代码**（`arm-report-index` 分支）与**现行报告数据**（`upstream-dashboard@KunpengTest`）刷新，早期设计稿与现行实现的差异见 [总览 D 清单](../README.md#口径差异与待对齐清单按实际现状刷新)。
 

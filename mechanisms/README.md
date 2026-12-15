@@ -48,9 +48,9 @@
 | 鲲鹏实测 | [requirements.md](kunpeng-runtime-testing/requirements.md) | 需求分析：目标、范围、功能/非功能需求、验收标准 |
 | 鲲鹏实测 | [architecture.md](kunpeng-runtime-testing/architecture.md) | 架构设计：两条流水线组件、运行视图、部署与信任边界、数据布局、设计决策 |
 | 配套 | [上游问题跟踪需求文档](../上游问题跟踪需求文档.md) | 发现的问题进入人工处理后的页面需求（triage → 上游 PR → 闭环） |
-| 原始资料 | [architecture-4plus1.md](architecture-4plus1.md) | 上游实测闭环架构（v2.0）原始设计稿 |
-| 原始资料 | [upstream-issue-handling.md](upstream-issue-handling.md) | 上游问题分析与处理机制（早期设计） |
-| 原始资料 | [design-kunpeng-functional-test-v0.5.md](design-kunpeng-functional-test-v0.5.md) | 鲲鹏镜像功能测试设计方案（v0.5，部分未按此实现） |
+| 原始资料 | [architecture-4plus1.md](../docs/architecture-4plus1.md) | 上游实测闭环架构（v2.0）原始设计稿 |
+| 原始资料 | [upstream-issue-handling.md](../docs/upstream-issue-handling.md) | 上游问题分析与处理机制（早期设计） |
+| 原始资料 | [design-kunpeng-functional-test-v0.5.md](../docs/design-kunpeng-functional-test-v0.5.md) | 鲲鹏镜像功能测试设计方案（v0.5，部分未按此实现） |
 | 契约 | [test-result.schema.json](../schema/test-result.schema.json) | 测试报告 JSON Schema（`0.6`，与线上数据存在差距，见 D 清单） |
 | 契约 | [unsupported-rules.md](../examples/unsupported-rules.md) | 上游不支持规则码表（设计态，现行 CI 未使用） |
 | 数据 | [README.md](../README.md)、[validate_examples.py](../scripts/validate_examples.py) | 结果仓库说明、示例数据（145 个）、校验脚本 |

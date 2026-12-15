@@ -1,6 +1,6 @@
 # 上游问题发现机制
 
-> 配套文档：[需求分析](requirements.md) · [架构设计](architecture.md) · [上游问题跟踪需求文档](../../上游问题跟踪需求文档.md) · 原始设计：[architecture-4plus1.md](../architecture-4plus1.md)、[upstream-issue-handling.md](../upstream-issue-handling.md)
+> 配套文档：[需求分析](requirements.md) · [架构设计](architecture.md) · [上游问题跟踪需求文档](../../上游问题跟踪需求文档.md) · 原始设计：[architecture-4plus1.md](../../docs/architecture-4plus1.md)、[upstream-issue-handling.md](../../docs/upstream-issue-handling.md)
 
 ## 1. 机制定位
 

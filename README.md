@@ -7,8 +7,8 @@
 > - Docker 镜像 CI 代码：<https://atomgit.com/m0_46560176/eulerpublisher/tree/arm-report-index>（`update/container/app/update.py`，由 `build.sh` / `push.sh` 调用）
 > - conda 生态包 CI 入口：<https://raw.gitcode.com/m0_46560176/conda-ecopkgs/raw/master/scripts/check.sh>（仓库 <https://gitcode.com/m0_46560176/conda-ecopkgs>）
 > - 线上测试报告保存在 <https://github.com/opensourceways/upstream-dashboard/tree/KunpengTest> 的 `openeuler-docker-images-test/` 目录（单一分支；check 与 `-merged` 均在正式目录；Docker 与 conda 共用；分片目录为**小写**首字母）
-> - 机制说明与需求/架构文档见 [docs/README.md](docs/README.md)
-> - 本仓库的 `examples/results` 与 `scripts/validate_examples.py` 为早期示例样本（大写分片、无 `install_method`），与线上真实形态存在差异，详见 `docs/README.md` 的 D 清单
+> - 机制说明与需求/架构文档见 [mechanisms/README.md](mechanisms/README.md)
+> - 本仓库的 `examples/results` 与 `scripts/validate_examples.py` 为早期示例样本（大写分片、无 `install_method`），与线上真实形态存在差异，详见 `mechanisms/README.md` 的 D 清单
 
 ## 目录：按应用名首字母 A-Z 分片
 
@@ -103,9 +103,9 @@ python .\scripts\validate_examples.py
 
 **机制文档（整理版）**
 
-- [机制文档总览](docs/README.md)：两大机制关系、现行运行入口、术语、口径差异清单
-- 上游问题发现机制：[说明](docs/upstream-issue-discovery/README.md) · [需求分析](docs/upstream-issue-discovery/requirements.md) · [架构设计](docs/upstream-issue-discovery/architecture.md)
-- 软件在鲲鹏上的实测机制：[说明](docs/kunpeng-runtime-testing/README.md) · [需求分析](docs/kunpeng-runtime-testing/requirements.md) · [架构设计](docs/kunpeng-runtime-testing/architecture.md)
+- [机制文档总览](mechanisms/README.md)：两大机制关系、现行运行入口、术语、口径差异清单
+- 上游问题发现机制：[说明](mechanisms/upstream-issue-discovery/README.md) · [需求分析](mechanisms/upstream-issue-discovery/requirements.md) · [架构设计](mechanisms/upstream-issue-discovery/architecture.md)
+- 软件在鲲鹏上的实测机制：[说明](mechanisms/kunpeng-runtime-testing/README.md) · [需求分析](mechanisms/kunpeng-runtime-testing/requirements.md) · [架构设计](mechanisms/kunpeng-runtime-testing/architecture.md)
 - [上游问题跟踪需求文档](上游问题跟踪需求文档.md)
 
 **现行 CI 与报告**

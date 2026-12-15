@@ -8,7 +8,7 @@
 | 状态 | 已按现行 CI 代码与报告仓库刷新 |
 | 代码基线 | Docker：`https://atomgit.com/m0_46560176/eulerpublisher` 分支 `arm-report-index`（最新提交 `0cf2176`，2026-12-07）；Conda：`https://gitcode.com/m0_46560176/conda-ecopkgs` 分支 `master`（最新提交 `a30c993`，2026-12-01） |
 | 报告基线 | `https://github.com/opensourceways/upstream-dashboard` 分支 `KunpengTest`（目录 `openeuler-docker-images-test/`、`openeuler-conda-test/`） |
-| 关联 | [机制说明](README.md) · [需求分析](requirements.md) · [发现机制架构](../upstream-issue-discovery/architecture.md) · 原始设计：[design-kunpeng-functional-test-v0.5.md](../design-kunpeng-functional-test-v0.5.md) |
+| 关联 | [机制说明](README.md) · [需求分析](requirements.md) · [发现机制架构](../upstream-issue-discovery/architecture.md) · 原始设计：[design-kunpeng-functional-test-v0.5.md](../../docs/design-kunpeng-functional-test-v0.5.md) |
 
 > 本文描述**现行落地架构**，并在第 7 节标注与早期设计稿（v0.5 / 4+1 稿 C 侧）的差异。
 
@@ -399,4 +399,4 @@ TestResult
 | 覆盖补齐 | `Distrofile` 接入测试与报告；conda 合入检测程序归属明确化 | P2 |
 | 可观测 | 阶段耗时、失败分布、无脚本/无报告覆盖率、推送失败告警 | P1 |
 
-> 原始设计见 [design-kunpeng-functional-test-v0.5.md](../design-kunpeng-functional-test-v0.5.md)；现行代码见 [eulerpublisher@arm-report-index](https://atomgit.com/m0_46560176/eulerpublisher/tree/arm-report-index)、[conda-ecopkgs check.sh](https://raw.gitcode.com/m0_46560176/conda-ecopkgs/raw/master/scripts/check.sh)。
+> 原始设计见 [design-kunpeng-functional-test-v0.5.md](../../docs/design-kunpeng-functional-test-v0.5.md)；现行代码见 [eulerpublisher@arm-report-index](https://atomgit.com/m0_46560176/eulerpublisher/tree/arm-report-index)、[conda-ecopkgs check.sh](https://raw.gitcode.com/m0_46560176/conda-ecopkgs/raw/master/scripts/check.sh)。
