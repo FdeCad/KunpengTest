@@ -83,27 +83,30 @@
 
 ### 2.5 报告摄入与实测判定
 
-CI 在 PR 阶段与合入后各跑一次测试，结果写入结果仓库（详见[鲲鹏实测机制](../kunpeng-runtime-testing/README.md)）。看板报告摄入器的处理：
+CI 产出报告并写入报告仓库 `opensourceways/upstream-dashboard` 的 `KunpengTest` 分支 `openeuler-docker-images-test/` 目录（详见[鲲鹏实测机制](../kunpeng-runtime-testing/README.md)）。**现行只有一个分支**：PR 阶段 check 报告直接写入正式目录（`PR_merged=false, display=false`）；PR 合入后 push 阶段复用该 PR 最新 check 报告生成 `-merged.json`（`PR_merged=true, CI_passed=true, display=true`，不重新跑测试）。报告有两个生产方：Docker 镜像流水线与 conda 生态包流水线（`install_method=conda`），共用同一目录。
 
-- 从 `KunpengTest-pr` / `KunpengTest` 分支拉取报告，校验 schema，按版本对齐；
-- PR 阶段 check 报告只记录「已测、未合入」（实测 `not_found`），**不参与等级合成**；
-- 合入后的 merged 报告用于合成 `kp.rt.runtime_verified` 实测结论。
+看板报告摄入器的处理：
+
+- 从 `KunpengTest` 分支 `openeuler-docker-images-test/` 拉取报告，校验 / 解析（兼容 `0.5` 与 `0.6`），按版本对齐；
+- check 报告（`PR_merged=false`）只记录「已测、未合入」（实测 `not_found`），**不参与等级合成**；
+- 合入后的 merged 报告（`-merged.json` / `PR_merged=true`）用于合成 `kp.rt.runtime_verified` 实测结论；
+- 现行报告字段与 schema 存在偏差（`unsupported_reasons` 为字符串数组、`install_method` 含 `conda`/空串、`run_status=missing` 等），摄入与统计需容错，详见[总览 D 清单](../README.md#口径差异与待对齐清单按实际现状刷新)。
 
 **实测状态（T）判定：**
 
 | 实测状态 | 判定条件 |
 |---|---|
-| `supported` | `CI_passed=true`、`PR_merged=true`，且 Dockerfile 未修改上游源码 |
-| `not_access` | `CI_passed=false`，或 Dockerfile 修改了上游源码 |
-| `blocked` | `run_status ∈ {aborted, error}`，或版本 / 硬件不匹配 |
+| `supported` | `CI_passed=true`、`PR_merged=true`，且报告 `upstream_supported=true`（未修改上游源码、无阻塞类补丁） |
+| `not_access` | `CI_passed=false`，或报告 `upstream_supported=false`（含阻塞类补丁 / `arch` 排除等） |
+| `blocked` | `run_status ∈ {aborted, error, missing}`，或版本 / 硬件不匹配 |
 | `not_found` | 无报告，或 `CI_passed=true` 但 `PR_merged=false` |
-| `not_applicable` | 无测试脚本（`skip_reason=no_test_script`），或人工标记 |
+| `not_applicable` | 无测试脚本（现行报告表现为 `CI_passed=false` + 原因「功能测试未通过」），或人工标记 |
 
 判定顺序：**人工 `not_applicable` → 版本对齐 → 构建结果 → 测试结果 → 合入状态 → 是否修改上游源码**。
 
 - 版本对齐按核心段相等，构建戳后缀不参与比较；比较失败按 `blocked`，不做降级推断；
 - **主环境**：`aarch64` + `openEuler 24.03 LTS SP4` + `kunpeng920`。只有主环境报告决定实测状态；其它硬件 / OS 报告只展示；
-- 主环境多份报告：`KunpengTest` 的合入报告优先于 `KunpengTest-pr` 的 PR 报告；同一「硬件 × OS」取 `test_time` 最新一份；
+- 主环境多份报告：merged 报告（`-merged.json`）优先于 check 报告；同一「硬件 × OS」取 `test_time` 最新一份；
 - 主环境无报告 → `not_found`；结果仓库不可达 → 保持上一轮结论；schema 不兼容或解析失败 → 丢弃该报告，不改当前值；
 - 人工标记 `not_applicable` 后报告不再覆盖实测状态，但报告仍展示；解除标记后按最新报告重算，不追溯历史版本。
 
@@ -136,24 +139,41 @@ T = blocked / not_found / not_applicable → C = D
 
 **判定原则：只有排除「本仓库 / 测试脚本 / CI 环境」三类原因后，才允许在报告中写 `upstream_supported=false` 并把问题升级到上游。**
 
-### 3.2 报告中的上游支持判定矩阵
+### 3.2 报告中的上游支持判定（现行实现）
 
-由 CI 的 `_judge_upstream_support` 执行：
+现行 CI（`eulerpublisher@arm-report-index`：`report.py::_judge_upstream_support` + `source_rules.py::classify_dockerfile`）的口径是：**上游开箱即用、openEuler 不携带上游缺失的修复**才为 `true`。按 Dockerfile 中补丁**内容**分类，而不是简单看「是否改源码」：
 
-| Dockerfile 是否修改上游源码 | 功能测试 | `upstream_supported` | `unsupported_reasons` |
-|---|---|---|---|
-| 否 | 通过 | `true` | `[]` |
-| 否 | 未通过 / 未执行 | `false` | 「功能测试未通过」 |
-| 是 | 通过 | `false` | 「Dockerfile 修改了上游源码: line N: ...」 |
-| 是 | 未通过 | `false` | 以上两条 |
+| 条件 | `upstream_supported` | `unsupported_reasons` |
+|---|---|---|
+| 功能测试未通过 | `false` | `["功能测试未通过"] + blocking_reasons` |
+| 测试通过 + 至少一个 blocking 类补丁 / 行级源码修改 | `false` | `blocking_reasons` |
+| 测试通过 + 无 blocking 类补丁 | `true` | `annotation_reasons`（非阻塞类注记，**可能非空**） |
+| Dockerfile 不存在 / 补丁内容不可读 | `false` | `dockerfile not found` / 内容不可读（`unknown` 阻塞） |
 
-**「修改上游源码」口径：只统计上游项目源码树内的实际改动**；改系统配置、测试配置、镜像内脚手架工程不算。核心规则：
+**补丁分类（`classify_patch`）：**
+
+| 类别 | 判定依据（优先级从上到下） | 归类 |
+|---|---|---|
+| `hardware-port` | 新增行绑定加速硬件（`torch_npu`、`npu`、`CANN`、`Ascend`、`昇腾`、`910` 等） | 非阻塞（注记） |
+| `arch-port` | 新增行含 `aarch64` / `__aarch64__` / `arm64` / `NEON` / `armv8` | **阻塞** |
+| `upstream-backport` | 含 git format-patch 头（`From <40位hex>`），疑似上游已合入修复的回移 | 非阻塞（注记） |
+| `runtime-config` | 新增行含发行版环境适配（`dnf`/`yum`/`apt`/`ln -s /usr` 等），或只改文档 + 部署/运行脚本/配置 | 非阻塞（注记） |
+| `test-only` | 仅改文档 / 说明类文件 | 非阻塞（注记） |
+| `build-fix` | 仅改构建文件（CMakeLists、Makefile、configure、`*.cmake`、`setup.py` 等），或源码小改（≤300 行）且含编译修复特征 | **阻塞** |
+| `source-replace` | 涉及源码且改动 >300 行或非编译修复类改动（视为重写/私有化） | **阻塞** |
+| `unknown` | 补丁为空 / 不是 unified diff / 远程下载失败 / 文件缺失 | **阻塞** |
+| `wrapper` | 自研启动层：未拉取上游源码、含自研 `src/` + 构建清单（如 spring-cloud-* 启动层） | 非阻塞（注记） |
+| `source-modify` | 无补丁文件的逐行命中且不属于上面的部署/构建/自研层情形（`COPY` 覆盖上游源码、对源码 `sed -i`、`perl -i` 等） | **阻塞** |
+
+**补丁来源：** heredoc 内联补丁、Dockerfile 引用的 `.patch`/`.diff`（含 `.patch.tar/.tgz/.tar.gz` 等 tarball、远程 URL），同一文件名多处引用共享内容。
+
+**无补丁文件的逐行识别口径（`_line_modifies_source`）：只统计上游项目源码树内的实际改动**；改系统配置、测试配置、镜像内脚手架工程不算：
 
 - 行级：`git apply`、`patch -p<N>` / `patch < xxx.diff`、引用 `.patch`/`.diff`、`perl -i`；
-- `COPY/ADD`：`--from=<stage>` 一律不算；源路径含 `src`/`source`/`patches` 路径段算；目标是绝对路径且位于 `/src/`、`/source/` 算；目标命中 `/src/main/`、`/src/test/` 不算（脚手架）；
-- `sed -i`：目标是 `/etc/`、`conf/`、`.conf`/`.cfg`/`.yaml`/`.yml`/`.xml`/`.json` 等配置不算；`build.xml`、`pom.xml` 仍算；续行无法判断时保守算命中。
+- `COPY/ADD`：`--from=<stage>` 一律不算；源路径含 `src`/`source`/`patches` 路径段算；目标是绝对路径且位于 `/src/`、`/source/` 算；目标命中 `/src/main/`、`/src/test/` 不算（脚手架）；自研启动层启动 `wrapper`；
+- `sed -i`：目标是 `/etc/`、`conf/`、`.conf`/`.cfg`/`.ini`/`.properties`/`.yaml`/`.yml`/`.xml`/`.json` 等配置不算；`build.xml`、`pom.xml` 仍算；部署/文档目标记 `runtime-config`，构建文件记 `build-fix`，其余记 `source-modify`；续行无法判断时保守算命中。
 
-**规则效果（2026-11-02，1548 个 Dockerfile 中分层抽样 50 个）：**
+**规则效果（2026-11-02，1548 个 Dockerfile 中分层抽样 50 个；针对行级规则）：**
 
 | 规则 | 抽样精确率（不含边界） | 说明 |
 |---|---|---|
@@ -163,6 +183,10 @@ T = blocked / not_found / not_applicable → C = D
 
 收窄后全仓对比：101 个文件由命中变为不命中，0 个新增命中。已知漏报：源码树内写入（`echo/cat > .../src/...`）、删除后重新生成（`rm -rf src && swagger generate`）、格式化工具（`mvn spotless:apply`）、COPY 进去的脚本内间接执行 patch。
 
+> 历史 `0.5` 报告使用旧矩阵（0.5 时没有补丁内容分类）：「未修改上游源码 + 测试通过 → `true`；否则 `false`，原因写『功能测试未通过』或『Dockerfile 修改了上游源码: line N…』」。线上数据中 `0.5` 与 `0.6` 共存（2026-12-15：`0.5` 1518 个、`0.6` 1846 个），分析时需按 `schema_version` 区分。
+>
+> 现行实现把非阻塞注记写入 `unsupported_reasons`，因此存在 `upstream_supported=true` 但原因非空的报告（线上 12 个），与 schema `0.6` 的 `true → 原因必须为空` 约束冲突；`unsupported_reasons` 也全部是字符串而非 schema 要求的对象。见 [总览 D-02 / D-05](../README.md#口径差异与待对齐清单按实际现状刷新)。
+
 ### 3.3 上游不支持规则码
 
 `examples/unsupported-rules.md` 给出面向「上游官方明确不支持」的稳定规则码，统计只按 `code` 聚合，不解析 `message`：
@@ -171,7 +195,7 @@ T = blocked / not_found / not_applicable → C = D
 
 一致性约束：`false` → 至少 1 条原因；`true` → 必须 `[]`；不得用 `upstream_supported=false` 掩盖测试环境问题。
 
-> 口径提醒：规则码的语义是「上游官方是否支持」，而 `_judge_upstream_support` 会把「功能测试未通过」也写成 `false`。两者目前未完全对齐，见 [总览 D-05 / D-09](../README.md#口径差异与待对齐清单)。
+> 口径提醒：规则码是**设计态**，现行 CI 未产生任何规则码，原因均为中文描述字符串；且规则码语义（「上游官方是否支持」）与现行判定（测试失败、阻塞类补丁均判 `false`）不同。见 [总览 D-02 / D-05 / D-09](../README.md#口径差异与待对齐清单按实际现状刷新)。
 
 ### 3.4 分歧识别与人工改判
 
@@ -231,13 +255,17 @@ T = blocked / not_found / not_applicable → C = D
 | 项 | 现状 | 影响 / 后续 |
 |---|---|---|
 | 证据与判定规则 | 已在看板运行；采集规则版本如 `kp-2026.10.2` | 规则变更需版本化并记录 `computed_by` |
-| 源码修改识别 | 已收窄 `COPY/ADD`、`sed -i` 配置类误报 | 仍有树内写入、间接 patch 等漏报，遇到时人工判断 |
-| 报告 `unsupported_reasons` | CI 当前写纯文本，schema `0.6` 要求对象，校验脚本按对象校验 | 需二选一：CI 改对象，或 schema 放宽 |
-| 无测试脚本 | 设计稿与现实现语义不一致（见总览 D-03） | 统一字段与门禁语义 |
-| 服务型镜像测试 | `--entrypoint bash` 覆盖入口导致服务未启动，测试必然失败；flannel 的 `docker: command not found` 可能被误判为通过 | 改为先启动容器再执行用例，或镜像内自检 |
+| 现行实测入口 | Docker：`eulerpublisher@arm-report-index`（AtomGit）；conda：`conda-ecopkgs/scripts/check.sh`（GitCode fork） | 两条流水线独立，需分别维护 |
+| 线上报告 | `upstream-dashboard@KunpengTest` 的 `openeuler-docker-images-test/`：3364 个报告，`0.6` 1846 / `0.5` 1518；Docker 与 conda（489 个 `install_method=conda`）共用目录 | 看板摄入需兼容 0.5/0.6、字符串原因、空 `install_method`、`run_status=missing` 等 |
+| 源码修改识别与补丁分类 | 已收窄 `COPY/ADD`、`sed -i` 配置类误报；已上线补丁内容分类（blocking / 非 blocking） | 仍有树内写入、间接 patch 等漏报；非阻塞注记与 schema 冲突（D-05） |
+| 报告 `unsupported_reasons` | 线上全部为纯文本字符串（938 个非空）；schema `0.6` 要求对象；`true` 且原因非空 12 个（注记） | 更新 schema/校验脚本或改造 CI（D-02） |
+| 无测试脚本 | 现行：跳过测试、`CI_passed=false`、不阻塞、原因「功能测试未通过」、仍推送报告与镜像；设计稿为 `CI_passed=true + skip_reason` | 语义需统一（D-03） |
+| 合入报告 | 现行为不重跑测试：复用该 PR 最新 check 报告写 `-merged.json`（`test_time` 为合入时刻、`test_cases` 继承、`upstream_supported` 重判）；每版本只保留 1 份 merged，旧 check 不覆盖新 merged | 与设计稿「合入后重跑」不同；历史目录存在多份 merged 遗留 |
+| 上线安全基线 | 设计稿要求测试前清理凭据、独立发布 job、非特权用户、禁网、资源限制、双层超时；现行代码未落实 | 上线前整改（见实测机制 §5） |
+| 服务型镜像测试 | `--entrypoint bash` 覆盖入口导致服务未启动；脚本超时不受 CI 保护 | 脚本内自启服务并用 `timeout`；后续加流水线超时 |
 | `PASS/FAIL` 用例对齐 | 辅助函数也打印结果时用例名错位（如 hertz `check_3…check_9`） | 约定每条用例只输出一行结果 |
 | 看板默认硬件标签 | 「支持的 OS 与硬件」来自历史实测；实测为空时仍显示 `openEuler24.03:kunpeng920`，与「无报告不得显示默认硬件标签」冲突 | 看板侧修复 |
-| 结果仓库数据 | `examples/results` 中 135/145 个文件 `display=true` 但 `PR_merged=false`，与 `display` 规则不一致 | 修正示例或明确展示口径，见 D-06 |
+| 示例与文档滞后 | 本仓库 `examples/results` 145 个示例为大写分片、无 `install_method`、135 个 `display=true&PR_merged=false`；`KunpengTest` 分支 README 仍写 `schema_version=0.5` 与旧判定 | 修正示例/文档并扩展校验（D-01、D-06、D-12） |
 
 ## 8. 关键设计原则
 

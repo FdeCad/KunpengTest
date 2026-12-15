@@ -96,8 +96,8 @@ flowchart LR
     D --> E[触发实测任务]
     E -->|C1 test_request.json| F[自动升级 B]
     F -->|C2 PR| G[CI 构建与测试 C]
-    G -->|C3 check 报告 / KunpengTest-pr| H[报告摄入]
-    G -->|C3 merged 报告 / KunpengTest| H
+    G -->|C3 check / merged 报告 · upstream-dashboard@KunpengTest| H[报告摄入]
+    CP[conda 流水线报告<br/>install_method=conda] --> H
     H --> I[实测状态判定]
     I --> J[当前等级合成]
     J -->|分歧/不通过| K[问题分类与跟踪]
@@ -113,8 +113,8 @@ stateDiagram-v2
     [*] --> not_found: 无报告 / 仅 PR 报告
     not_found --> supported: merged 报告通过且未改上游源码
     not_found --> not_access: merged 报告 CI_passed=false 或修改上游源码
-    not_found --> blocked: aborted / error / 版本硬件不匹配
-    not_found --> not_applicable: 无测试脚本或人工标记
+    not_found --> blocked: aborted / error / missing / 版本硬件不匹配
+    not_found --> not_applicable: 无测试脚本（现行表现为测试失败）或人工标记
     supported --> not_access: 新报告失败
     supported --> not_applicable: 人工标记
     not_access --> supported: 修复后新报告通过
@@ -132,10 +132,10 @@ stateDiagram-v2
 | UC-D01 | 新版本发现 | 巡检发现上游新版本 → 采集证据 → 判声明等级 → 触发实测 | 生成 C1，B 开始生成资产 |
 | UC-D02 | 声明支持且实测通过 | 合并报告 `CI_passed=true, PR_merged=true`，未改上游源码 | T=`supported`，C = D ∪ {L1} |
 | UC-D03 | 声明支持但实测不通过 | 报告失败或依赖本地补丁 | T=`not_access`，C 去掉 L1；通知维护人员；进入 `triage` |
-| UC-D04 | 依赖本地补丁 | Dockerfile 修改上游源码 | `upstream_supported=false`，原因含行号与证据；不算原生支持 |
-| UC-D05 | 机械误判 | 维护人员核对后认为补丁不影响上游支持 | 写 override：`corrected=true`、stage=closed、保留原值 |
+| UC-D04 | 依赖本地补丁 | Dockerfile 中 `aarch64.patch`/源码修改等阻塞类补丁（现行 0.6 按补丁内容分类） | `upstream_supported=false`，原因写明补丁类别与证据；不算原生支持 |
+| UC-D05 | 机械误判 | 维护人员核对后认为补丁属于部署/测试适配或上游已合入 | 新分类可直接判 `true`（注记原因）；仍可写 override：`corrected=true`、stage=closed、保留原值 |
 | UC-D06 | 真不支持 | 维护人员确认 | 录入上游 PR，指定支持人员，进入 `pr`；催办、同步；下个版本验证闭环 |
-| UC-D07 | 无测试脚本 | 无 `test.sh` | `not_applicable`（或按最终口径），计入覆盖率缺口，不阻塞 |
+| UC-D07 | 无测试脚本 | 三处均无 `test.sh` | 跳过测试、`CI_passed=false`、不阻塞、原因「功能测试未通过」，计入覆盖率缺口 |
 | UC-D08 | 缺 merged 报告 | 合入时找不到 check 报告 | 告警，P2，24h 内补跑或人工补录 |
 | UC-D09 | 报告仓库不可达 | 拉取失败 | 保持上一轮结论，告警，不误降级 |
 | UC-D10 | 人工改判 | 管理员/维护者调整等级或 `not_applicable` | 记录前后值、原因、操作人、时间 |
@@ -184,13 +184,13 @@ stateDiagram-v2
 
 | 编号 | 需求 | 优先级 | 验收要点 |
 |---|---|---|---|
-| FR-D-20 | 从 `KunpengTest-pr` 与 `KunpengTest` 分支拉取报告，按 schema 校验，按版本对齐 | P0 | 非法 / 不兼容报告被丢弃并告警，不影响当前值 |
+| FR-D-20 | 从 `upstream-dashboard` 仓库 `KunpengTest` 分支的 `openeuler-docker-images-test/` 拉取报告（单一分支；check 与 merged 都在此目录；含 Docker 与 `install_method=conda` 两类），兼容 `0.6` / `0.5`，按版本对齐 | P0 | 非法 / 不兼容报告被丢弃并告警，不影响当前值 |
 | FR-D-21 | 版本对齐按核心版本段相等（构建戳后缀不参与）；对齐失败按 `blocked`，不做降级推断 | P0 | 版本 `1.2.3+build5` 与 `1.2.3` 视为同核心段 |
-| FR-D-22 | PR 阶段报告只记录「已测、未合入」，不参与等级合成；merged 报告用于合成实测结论 | P0 | 仅合并报告通过时 T 仍为 `not_found` |
-| FR-D-23 | 实测状态判定：`supported / not_access / blocked / not_found / not_applicable`，按「人工 not_applicable → 版本对齐 → 构建结果 → 测试结果 → 合入状态 → 是否修改上游源码」顺序 | P0 | 各状态判定与状态表一致 |
+| FR-D-22 | check 报告（`PR_merged=false, display=false`）只记录「已测、未合入」，不参与等级合成；merged 报告（`-merged.json` / `PR_merged=true`）用于合成实测结论 | P0 | 仅 check 报告通过时 T 仍为 `not_found` |
+| FR-D-23 | 实测状态判定：`supported / not_access / blocked / not_found / not_applicable`，按「人工 not_applicable → 版本对齐 → 构建结果 → 测试结果 → 合入状态 → 是否修改上游源码」顺序；`run_status ∈ {aborted, error, missing}` 归 `blocked` | P0 | 各状态判定与状态表一致 |
 | FR-D-24 | 主环境固定为 `aarch64 + openEuler 24.03 LTS SP4 + kunpeng920`；只有主环境报告决定实测状态，其它硬件/OS 只展示 | P0 | 非主环境报告改动不改变 T |
-| FR-D-25 | 报告优先级：`KunpengTest` 合入报告优先于 `KunpengTest-pr`；同一「硬件 × OS」取 `test_time` 最新 | P0 | 多份报告时选择可解释 |
-| FR-D-26 | 容错：主环境无报告 → `not_found`；结果仓库不可达 → 保持上一轮；解析失败 → 丢弃该报告 | P0 | 故障演练符合预期 |
+| FR-D-25 | 报告优先级：merged 报告优先于 check 报告；同一「硬件 × OS」取 `test_time` 最新；同目录下 conda 报告与 Docker 报告按 `install_method` 区分并按需选用 | P0 | 多份报告时选择可解释 |
+| FR-D-26 | 容错：主环境无报告 → `not_found`；结果仓库不可达 → 保持上一轮；解析失败 → 丢弃该报告；报告字段与 schema 偏差（字符串原因、空 `install_method`、`conda`、小写分片）需容错解析 | P0 | 故障演练与线上样本回归符合预期 |
 | FR-D-27 | 人工 `not_applicable` 优先于报告；标记后报告仍展示；解除后按最新报告重算，不追溯历史版本 | P0 | 标记/解除均有审计 |
 
 ### 4.5 等级合成与人工处理
@@ -210,19 +210,19 @@ stateDiagram-v2
 
 | 编号 | 需求 | 优先级 | 验收要点 |
 |---|---|---|---|
-| FR-D-36 | 报告写入 `upstream_supported` 与 `unsupported_reasons`，满足 schema 一致性约束（false 至少一条、true 为空） | P0 | 校验脚本通过；CI 输出格式与 schema 对齐（D-02） |
-| FR-D-37 | 「修改上游源码」识别：行级规则（git apply / patch / .patch/.diff / perl -i）+ 指令解析（COPY/ADD 路径、sed -i 目标例外） | P0 | 回归用例覆盖已知误报（Maven 脚手架、配置类 sed）与已知漏报提示 |
-| FR-D-38 | 规则版本化：记录规则版本（如 `kp-2026.10.2`）与证据；规则变更需评审并回归抽样 | P0 | 历史判定可按当时规则追溯 |
-| FR-D-39 | 不支持规则码：稳定 `code`（大写蛇形）、`message` 模板生成、`evidence` 链接、`checked_at`；多命中全部输出并按 `code` 排序 | P1 | 统计只按 `code` 聚合 |
+| FR-D-36 | 正确解析报告中的 `upstream_supported` 与 `unsupported_reasons`（现行产出为字符串数组；`true` 时可能带非阻塞注记；`false` 时可能为空（conda）），看板按实际语义展示并标注偏差 | P0 | 线上样本解析 0 丢失；schema 与数据对齐（D-02、D-05） |
+| FR-D-37 | 上游支持判定（现行在 CI 侧）：功能测试失败或存在阻塞类补丁（`arch-port`/`build-fix`/`source-replace`/`source-modify`/`unknown`）→ `false`；无阻塞类补丁 → `true`，非阻塞类（`hardware-port`/`runtime-config`/`test-only`/`upstream-backport`/`wrapper`）作为注记；判定需结合补丁内容分类与行级源码修改识别 | P0 | 与 `classify_dockerfile` 一致；回归用例覆盖已知误报与漏报 |
+| FR-D-38 | 规则版本化：记录规则版本（如 `kp-2026.10.2`）与证据；规则变更需评审并回归抽样；CI 侧补丁分类规则变更同步评审 | P0 | 历史判定可按当时规则追溯 |
+| FR-D-39 | 不支持规则码：稳定 `code`（大写蛇形）、`message` 模板生成、`evidence` 链接、`checked_at`；多命中全部输出并按 `code` 排序（现行未启用，属规划） | P1 | 统计只按 `code` 聚合（启用后） |
 | FR-D-40 | 规则白名单：管理员可将某软件已知构建补丁标记为不影响上游支持 | P2 | 白名单命中仍展示原规则依据 |
-| FR-D-41 | 问题分类：上游不支持 / 上游缺陷 / 镜像构建 / 测试脚本 / 基础设施；仅排除后三类后才归因上游 | P0 | 报告与工作项能区分类别；类别统计可查 |
+| FR-D-41 | 问题分类：上游不支持 / 上游缺陷 / 镜像构建 / 测试脚本 / 基础设施；仅排除后三类后才归因上游；CI 侧的补丁分类（阻塞 / 非阻塞）与看板问题分类建立映射 | P0 | 报告与工作项能区分类别；类别统计可查 |
 | FR-D-42 | 最小证据校验：升级上游前检查镜像 tag、硬件、OS、复现命令、关键日志、上游链接四项 | P1 | 缺项时只能标「待确认」并提示补充 |
 
 ### 4.7 上游问题跟踪（页面 BFF）
 
 | 编号 | 需求 | 优先级 | 验收要点 |
 |---|---|---|---|
-| FR-D-43 | 报告解析为问题工作项，按规则进入 `triage`；`upstream_supported=false` 且原因为空时标「待人工复核」且不自动发邮件 | P0 | 工作项可由报告 ID 追溯 |
+| FR-D-43 | 报告解析为问题工作项，按规则进入 `triage`；`upstream_supported=false` 且原因为空时标「待人工复核」且不自动发邮件；conda 报告（`upstream_supported=false` 且原因空）不得直接判为「上游不支持」 | P0 | 工作项可由报告 ID 追溯 |
 | FR-D-44 | 工作项状态机：`upgrade / ci / triage / pr / closed`，`blocked` 为风险标记 | P0 | 状态迁移仅由系统规则或人工动作触发 |
 | FR-D-45 | 人工动作：通知维护人员、确认上游不支持并录入 PR、标记误判并修正报告、同步 PR、通知支持人员 | P0 | 详见 [上游问题跟踪需求文档](../../上游问题跟踪需求文档.md) FR-36～42 |
 | FR-D-46 | 误判修正写 override，不修改原始 CI 报告；保留原值、新值、原因、备注、操作人、时间 | P0 | 原始报告与修正记录同时可查 |
@@ -246,7 +246,7 @@ stateDiagram-v2
 |---|---|---|
 | NFR-D-01 | 准确性 | 判级规则可回归；`COPY/ADD`、`sed -i` 误报收窄有抽样验证记录；每次规则变更附回归结果 |
 | NFR-D-02 | 可追溯 | 每条证据可回溯到 `source_url`、`checked_at`、`assessment_id`；每次判级可按规则版本复现 |
-| NFR-D-03 | 幂等性 | C1 以 `request_id` 幂等；C2 以分支 + PR 约定幂等；C3 以 `digest + hardware + test_script_sha + PR_merged` 去重 |
+| NFR-D-03 | 幂等性 | C1 以 `request_id` 幂等；C2 以分支 + PR 约定幂等；C3 以 merged 每版本 1 份 + 水位保护（仅更新的 check 可替换）+ check 报告按目录上限裁剪实现幂等 |
 | NFR-D-04 | 时效性 | 证据与报告为准实时：报告摄入周期、PR 同步周期可配置，页面展示「最后同步时间」 |
 | NFR-D-05 | 容错性 | 上游 API 限流 / 不可达、报告仓库不可达、schema 不兼容时降级为保持上一轮并告警，不产生错误降级 |
 | NFR-D-06 | 一致性 | 三值以服务端写入时计算结果为准；页面与接口读同一份数据；报告与人工修正并存不覆盖 |
@@ -278,13 +278,13 @@ stateDiagram-v2
 ### 6.2 C2 仓库约定（B → 镜像资产仓库）
 
 - 分支 `kunpeng/<software>/<version>`；
-- 提交内容：Dockerfile、`test.sh`、`image-info`、`meta.yml`、实测说明；
-- PR 标题：`【自动升级】[kunpeng-install:source|binary] <software> <version>`；
-- 安装方式必须与 C1 中被选中的候选一致，缺失或非法记 `unknown` 且不阻塞。
+- 提交内容：Dockerfile、`test.sh`（现行 CI 查找位置为 `{app}/tests/test.sh`、`{app}/test.sh` 或与 Dockerfile 同级；自动升级写出的位置需与此一致）、`image-info`、`meta.yml`、实测说明；
+- PR 标题：`【自动升级】[kunpeng-install:source|binary] <software> <version>`（CI 实际只按正则提取 `[kunpeng-install:(source|binary)]`，未强制前缀）；
+- 安装方式必须与 C1 中被选中的候选一致；缺失时现行 CI 写 `""`（目标应写 `unknown`）且不阻塞。
 
 ### 6.3 C3 测试报告（CI → A）
 
-字段见 [test-result.schema.json](../../schema/test-result.schema.json) 与 [实测机制需求](../kunpeng-runtime-testing/requirements.md)。本机制消费的关键字段：`software`、`version`、`hardware`、`os`、`test_time`、`run_status`、`CI_passed`、`PR_merged`、`display`、`upstream_supported`、`unsupported_reasons`、`test_cases`、`prid`、`install_method`、`schema_version`、`skip_reason`（待补）。
+字段见 [test-result.schema.json](../../schema/test-result.schema.json) 与 [实测机制需求](../kunpeng-runtime-testing/requirements.md)。本机制消费的关键字段：`software`、`version`、`hardware`、`os`、`test_time`、`run_status`（含 `missing`）、`CI_passed`、`PR_merged`、`display`、`upstream_supported`、`unsupported_reasons`（实际为字符串数组）、`test_cases`、`prid`、`install_method`（`source`/`binary`/`""`/`conda`）、`schema_version`（`0.6`/`0.5`）；`skip_reason` 现行未实现。
 
 ### 6.4 看板内部存储（逻辑）
 
@@ -293,7 +293,7 @@ stateDiagram-v2
 | 软件 / 版本 | 软件、版本、上游仓库、领域、关注配置 |
 | 证据 | 版本、check_id、result、artifact、source_url、checked_at、test_depth、assessment_id、computed_by |
 | 实测任务 | request_id、状态、重试次数、C2 PR 链接、对账时间 |
-| 报告 | 报告路径、分支、schema_version、解析状态、硬件、OS、test_time |
+| 报告 | 报告路径（`upstream-dashboard@KunpengTest` / `openeuler-docker-images-test/` 或旧 `openeuler-conda-test/`）、schema_version（0.6/0.5）、解析状态、硬件、OS、test_time、prid、install_method（区分 Docker/conda） |
 | 等级三值 | 声明支持集合、实测状态、当前等级、计算时间、规则版本 |
 | 问题工作项 | Case 字段（见上游问题跟踪需求文档第 7 节） |
 | 审计 | 事件类型、对象、操作人、前后值、原因、时间 |
@@ -308,17 +308,19 @@ stateDiagram-v2
 | D-EX-02 | 采集结果冲突（多次评估不一致） | 保留历次评估，按最新评估计算；差异记录可查 |
 | D-EX-03 | B 生成或验证失败 | 不发 PR；记录失败原因；可重试；不进入 C |
 | D-EX-04 | C1 重复投递 | 按 `request_id` 返回首次结果 |
-| D-EX-05 | PR 标题缺少安装标记 | `install_method=unknown`，不阻塞 |
-| D-EX-06 | 合入时无 check 报告 | 不生成 merged 报告，告警，P2，24h 内补跑或人工补录 |
+| D-EX-05 | PR 标题缺少安装标记 | 现行 CI 写 `install_method=""`；要求规范化为 `unknown`，不阻塞 |
+| D-EX-06 | 合入时无 check 报告 | 不生成 merged 报告，告警，P2，24h 内补跑；push 阶段复用 check 报告，不重跑测试 |
 | D-EX-07 | 报告 schema 主版本不兼容 / 解析失败 | 丢弃该报告，保持当前值，告警 |
 | D-EX-08 | 结果仓库不可达 | 保持上一轮结论 |
 | D-EX-09 | 版本对齐失败 | 实测按 `blocked`，不降级推断 |
 | D-EX-10 | 只有非主环境报告 | 展示报告，但不改变主环境实测状态；T 仍按主环境（无则 `not_found`） |
-| D-EX-11 | 无测试脚本 | 人工/规则 `not_applicable`，计入覆盖率缺口，不阻塞（最终字段口径见 D-03） |
+| D-EX-11 | 无测试脚本 | 现行：跳过测试、`CI_passed=false`、原因「功能测试未通过」、不阻塞、仍推送报告；计入覆盖率缺口；语义待统一（D-03） |
 | D-EX-12 | 人工改判与实测相反 | 标为分歧，必须填原因并审计 |
 | D-EX-13 | 清除 `not_applicable` 标记 | 按最新报告重算，不追溯历史版本 |
 | D-EX-14 | 规则误判（如 Maven 脚手架被当作源码修改） | 通过 override 修正；修复规则并回归；历史案例进入规则库 |
 | D-EX-15 | 上游声明不支持但实测可运行 | 声明 `L5` + 实测 `supported` 记为分歧，当前等级按公式为 `{L1}`，供人工复核 |
+| D-EX-16 | 历史 `0.5` 报告与 `0.6` 共存、字段为字符串原因/空 `install_method`/`missing` | 看板按 `schema_version` 与字段实际形态容错解析；不得因 schema 严格校验丢弃全部历史数据 |
+| D-EX-17 | 同版本目录存在 Docker 与 conda 两类报告 | 按 `install_method` 区分；conda 报告 `upstream_supported=false` 且原因为空不得触发「上游不支持」通知 |
 
 ---
 
@@ -330,7 +332,7 @@ stateDiagram-v2
 | AC-D02 | 仅 ARM CI 命中（Mongoose 7.23 型） | C1 导出 `kp.l1.arm_ci`，`test_depth=smoke`，附 job URL；`l3_evidence` 为已有镜像 |
 | AC-D03 | 声明 L1，merged 报告通过且未改源码 | T=`supported`，C=D∪{L1}，页面显示 L1 |
 | AC-D04 | 声明 L1，merged 报告 `CI_passed=false` | T=`not_access`，C=D−{L1}（空则 L5），触发失败通知，进入问题跟踪 |
-| AC-D05 | 报告通过但 Dockerfile 修改上游源码 | `upstream_supported=false`，原因为「Dockerfile 修改了上游源码: line N…」，T=`not_access` |
+| AC-D05 | 报告通过但 Dockerfile 含阻塞类补丁（如 `arch-port` 的 `aarch64.patch`） | `upstream_supported=false`，原因为补丁类别与证据；T=`not_access`（0.5 旧报告按旧口径解析） |
 | AC-D06 | PR 报告通过但未合入 | T=`not_found`，当前等级只按声明 D 计算，不升 L1 |
 | AC-D07 | 只有 `kunpeng950` 或 `ub2604` 报告 | 报告展示，但 T 仍由主环境决定（无主环境报告则 `not_found`） |
 | AC-D08 | 报告仓库不可达 | 上一轮三值不变，页面提示数据可能过期 |
@@ -338,8 +340,10 @@ stateDiagram-v2
 | AC-D10 | 机械误判修正 | 原报告保留；页面显示「误判已修正」；`upstream_supported=true`；工作项闭环 |
 | AC-D11 | 上游 PR 合入 | 工作项不立即关闭；下一版本报告验证 `upstream_supported=true` 后闭环 |
 | AC-D12 | `not_applicable` 标记与解除 | 标记后 T=`not_applicable`、C=D；解除后按最新报告重算 |
-| AC-D13 | 规则回归 | 对 1548 个 Dockerfile 抽样集回归：已知误报不复发，新增命中需人工核对清单 |
+| AC-D13 | 规则回归 | 对 1548 个 Dockerfile 抽样集回归：已知误报不复发；补丁分类用例（阻塞/非阻塞/unknown）全部通过 |
 | AC-D14 | 权限 | 非维护者 / 管理员不能触发实测、人工改级、配置采集；直接调接口返回 403 |
+| AC-D15 | 现行数据兼容 | 用 `upstream-dashboard@KunpengTest` 的 `openeuler-docker-images-test/` 全量样本（含 0.5/0.6、字符串原因、`conda`、空 `install_method`、`missing`、小写分片）执行导入与判级，无解析异常、无错误降级 |
+| AC-D16 | 非阻塞注记 | `upstream_supported=true` 且原因为非阻塞注记（如 `runtime-config`）的报告：T 按 `supported` 处理，页面展示注记但不计为「不支持」 |
 
 ---
 
@@ -347,16 +351,20 @@ stateDiagram-v2
 
 | 编号 | 事项 | 影响 | 建议 |
 |---|---|---|---|
-| D-Q01 | `upstream_supported` 语义冲突：是「官方支持/无本地补丁」还是「本次测试是否通过」 | 统计、通知、规则码全部受影响 | 产品拍板；建议拆开「官方支持声明」「下游补丁依赖」「本次测试结果」三个维度 |
-| D-Q02 | `unsupported_reasons` 对象 vs 纯文本（D-02） | 报告无法通过 schema 校验 | CI 改为 `{code,message,evidence,checked_at}`，并补充 `TEST_FAILED`、`LOCAL_SOURCE_PATCH` 规则码 |
-| D-Q03 | 无 `test.sh` 的字段与门禁语义（D-03） | 出现「通过但零用例」 | 采用 `skip_reason=no_test_script`、不阻塞、计入覆盖率缺口 |
-| D-Q04 | `display` 与 `PR_merged` 的关系（D-06） | 看板展示与判级口径 | 明确 `display` 是否只用于 canonical 合入数据，并补校验 |
-| D-Q05 | 报告保留名额口径（D-07） | 历史 merged 报告可能被误删或无限增长 | 明确「3 个名额」是否包含 merged，历史 `PR_merged=true` 一次性清理还是保护 |
+| D-Q01 | `upstream_supported` 语义冲突：现行 CI 已改为「补丁内容分类（阻塞/非阻塞）+ 测试失败」判定，旧文档/规则码仍按「官方支持」描述 | 统计、通知、规则码全部受影响 | 产品拍板；建议拆开「官方支持声明」「阻塞类补丁依赖」「非阻塞注记」「本次测试结果」四个维度 |
+| D-Q02 | `unsupported_reasons` 对象 vs 纯文本（D-02）：线上 938 个非空原因全部是字符串；`true` 且原因非空 12 个 | 报告无法通过 schema 校验 | 二选一：更新 schema/校验脚本接受字符串与注记，或 CI 改为结构化对象并拆出注记字段 |
+| D-Q03 | 无 `test.sh` 的字段与门禁语义（D-03）：现行 `CI_passed=false`、不阻塞、原因「功能测试未通过」 | 「无脚本」与「测试失败」不可区分 | 采用 `skip_reason=no_test_script` 并明确 `CI_passed` 取值；纳入覆盖率缺口统计 |
+| D-Q04 | `display` 与 `PR_merged` 的关系（D-06） | 看板展示与判级口径 | 以 `display=true` 为展示开关；清洗 0.5 历史 129 个 `T/F/T` 与 51 个 `F/T/F`，补校验 |
+| D-Q05 | 报告保留名额口径（D-07）：代码中 merged 计入 3 个名额 vs 分支 README FAQ「merged 不计入」；历史 337 个目录多份 merged | 目录文件数超 3、清理策略不一致 | 统一为「非 merged 最多 3 份、merged 每版本 1 份且不计入名额」，历史多 merged 一次性清理 |
 | D-Q06 | 主环境只覆盖 `kunpeng920 + oe2403sp4` | `kunpeng950`、Ubuntu 结果不影响等级 | 后续扩展主环境矩阵时需重新定义合成规则 |
 | D-Q07 | 存量软件 / 版本回填 | 大量历史版本无报告，等级偏低 | 参数化手工触发 + 按优先级分批 |
 | D-Q08 | 上游证据采集的检查点扩展 | L2/L3 规则覆盖不足 | 按领域优先级补充检查点，规则版本化 |
-| D-Q09 | `schema_version` 0.6 在 JSON Schema 中为 `const`，与「次版本向后兼容」约定存在张力 | 0.7 报告会被旧 schema 拒绝 | 读方校验 `主.次` 前缀并允许次版本差异，或明确只接受 0.6 |
+| D-Q09 | `schema_version` 0.6 在 JSON Schema 中为 `const`，与「次版本向后兼容」约定存在张力；线上 0.5/0.6 共存 | 0.7 报告会被旧 schema 拒绝；旧报告被拒收 | 读方按 `主.次` 兼容解析，schema 明确可接受版本集合 |
 | D-Q10 | 知识库沉淀范围与归属 | 生成质量提升依赖持续积累 | 明确知识库维护人与审核流程 |
+| D-Q11 | `install_method` 空串、`conda` 不在 schema 枚举；conda `upstream_supported=false` 且原因为空；`run_status=missing`、`hardware=unknown`、时间格式不统一（D-10/D-11） | 看板解析与判级口径 | 更新 schema 与 CI 产出；conda 报告独立语义（不计入上游判定） |
+| D-Q12 | 现行 CI 未落地设计稿的安全基线（凭据清理、独立发布 job、禁网、超时、资源限制） | 不可信 PR 脚本风险 | 列为首期整改；见实测机制 T-Q02 |
+| D-Q13 | 现行 CI 合入后不重跑测试，直接继承 check 报告生成 merged | 合入态变化未复测 | 产品确认接受继承或实现合入重跑 |
+| D-Q14 | 自动升级 B 写出的 `test.sh` 位置与 CI 查找位置（`{app}/tests/test.sh` 等）不一致 | 新 PR 可能不被执行测试 | 对齐 C2 输出路径与 CI 查找候选 |
 
 ---
 
@@ -364,11 +372,11 @@ stateDiagram-v2
 
 | 阶段 | 内容 | 产出 |
 |---|---|---|
-| M1 | 口径统一：D-01～D-09 拍板，schema 0.6 与校验脚本对齐 | 契约修订记录 |
+| M1 | 口径统一：D-01～D-13 拍板，schema 0.6 / 校验脚本 / 分支 README / 示例与线上数据对齐 | 契约修订记录 |
 | M2 | 发现链路补全：巡检、采集、判级、C1 导出、触发实测 | 只读可演示 |
-| M3 | 报告摄入与三值合成：主环境判定、分歧识别、人工改判 | 三值落库、通知 |
-| M4 | 上游问题跟踪闭环：工作项、override、上游 PR、催办、审计 | 上线验收 AC-D01～AC-D14 |
-| M5 | 增强：规则码统计、白名单、知识库、监控告警 | 持续运营 |
+| M3 | 报告摄入与三值合成：兼容 0.5/0.6 与 conda 报告、主环境判定、分歧识别、人工改判 | 三值落库、通知 |
+| M4 | 上游问题跟踪闭环：工作项、override、上游 PR、催办、审计 | 上线验收 AC-D01～AC-D16 |
+| M5 | 增强：规则码统计、白名单、知识库、监控告警；与 CI 侧安全整改联动 | 持续运营 |
 
 ---
 

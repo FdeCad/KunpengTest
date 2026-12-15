@@ -24,13 +24,14 @@ flowchart LR
     B[B 自动升级系统<br/>生成 Dockerfile/test.sh/资产·校验修复·提 PR]
     C[C CI 流水线<br/>构建镜像·功能测试·回传报告·合入推送]
     R[镜像资产仓库<br/>openeuler/openeuler-docker-images]
-    T[结果仓库<br/>KunpengTest / KunpengTest-pr]
-    H[上游问题跟踪页<br/>triage·上游 PR·催办]
+    T[报告仓库 upstream-dashboard@KunpengTest<br/>openeuler-docker-images-test/]
+    CP[C2 conda 流水线<br/>conda-ecopkgs/scripts/check.sh]
 
     A -- C1 test_request.json --> B
     B -- C2 gitcode commit / PR --> R
     R -- 触发 check / push --> C
     C -- C3 报告 --> T
+    CP -- conda 报告 install_method=conda --> T
     T -- 拉取报告 --> A
     A -- 问题工作项 --> H
     H -- 上游 issue / PR --> U
@@ -48,7 +49,7 @@ flowchart LR
 |---|---|---|---|
 | `C1` | `test_request.json` | A → B | 软件、版本、上游证据、L3 镜像证据、安装候选 |
 | `C2` | GitCode commit / PR | B → 镜像资产仓库 | 一个版本的一套资产变更；标题带安装标记 |
-| `C3` | 测试报告（`result.json`，schema `0.6`） | C → A | 构建与测试结论、上游判定、失败原因、硬件/OS |
+| `C3` | 测试报告（schema `0.6`，兼容 `0.5`） | C / conda CI → A | 构建/安装与测试结论、上游判定、失败原因、硬件/OS；写入 `KunpengTest` 分支 `openeuler-docker-images-test/`（单一分支；check 与 `-merged` 均在此） |
 
 ---
 
@@ -77,12 +78,12 @@ flowchart LR
 | 采集调度 | 驱动采集 Agent 滚动调度 | 失败重试，不重复写证据 |
 | 采集 Agent | 采集 L1–L3 九个检查点证据 | 只读上游；输出来源可回溯 |
 | 证据存储 | 按版本存放证据链与报告 | 保留历次评估，带 `assessment_id` |
-| 报告摄入器 | 从 `KunpengTest-pr` / `KunpengTest` 拉取报告、校验 schema、对齐版本 | PR 报告只记录，不判级 |
+| 报告摄入器 | 从 `upstream-dashboard@KunpengTest` 的 `openeuler-docker-images-test/` 拉取报告、校验/兼容解析（0.6/0.5、字符串原因、`conda`）、对齐版本 | `PR_merged=false` 的 check 报告只记录，不判级 |
 | 实测证据合成 | 报告 → `kp.rt.runtime_verified`（实测状态） | 只认主环境 merged 报告 |
 | 等级引擎 | 读全部证据，合成声明 / 实测 / 当前三个值 | 写入时计算，查询只读 |
 | 数据库 | 存软件、版本、三值、任务、工作项、审计 | 三值分开存 |
 
-**跨边界的接口**：证据导出器提供 C1；`KunpengTest*` 分支提供 C3。
+**跨边界的接口**：证据导出器提供 C1；`upstream-dashboard@KunpengTest` 分支的 `openeuler-docker-images-test/` 提供 C3（Docker + conda 报告）。
 
 ### 3.2 B 自动升级系统（7 个组件）
 
@@ -98,7 +99,9 @@ flowchart LR
 
 ### 3.3 C CI
 
-三块能力：构建、功能测试（含归因）、报告回传。详细组件、信任边界与数据流见 [实测机制架构](../kunpeng-runtime-testing/architecture.md)。
+现行由两条独立流水线提供 C3：Docker 镜像 CI（`eulerpublisher@arm-report-index`，AtomGit）与 conda 生态包 CI（`conda-ecopkgs/scripts/check.sh`，GitCode fork），均写入 `upstream-dashboard@KunpengTest` 的 `openeuler-docker-images-test/`。详细组件、运行视图、信任边界与数据布局见 [实测机制架构](../kunpeng-runtime-testing/architecture.md)。
+
+- 现行实现中，报告由 Jenkins job 在同一流程内直接推送（无独立发布 job）；PR 脚本执行前无显式凭据清理/禁网/超时封装（设计目标，待整改）。
 
 ### 3.4 上游问题跟踪（A 的延伸）
 
@@ -131,8 +134,9 @@ flowchart LR
 |---|---|---|
 | A 看板 | 根目录 `Dockerfile` 构建看板镜像 | 看板服务（含采集、证据包、判级、页面） |
 | B 自动升级 | 不进入镜像构建链 | 资产文件 + PR |
-| C CI | Jenkins 流水线（trigger / aarch64 构建 job / comment / 发布 job） | 被测镜像、测试报告 |
-| 结果仓库 | Git 分支 `KunpengTest`、`KunpengTest-pr` | schema `0.6` 测试结果文件 |
+| C CI（Docker） | Jenkins 流水线：`openeuler-docker-images`（aarch64/x86）；check 入口 `eulerpublisher/update/container/app/build.sh`，合入入口 `push.sh` | 被测镜像、测试报告、PR 评论 |
+| C CI（conda） | Jenkins 流水线：`conda-ecopkgs`（aarch64/x86）；入口 `scripts/check.sh` → `update.py` / `verify.sh` / `test-runner.py` | 安装/测试结果、报告、PR 评论 |
+| 报告仓库 | Git 分支 `KunpengTest`（唯一现行分支） | `openeuler-docker-images-test/`（现行，Docker + conda）；`openeuler-conda-test/`（旧版 conda 历史） |
 
 ### 4.2 契约通用约定
 
@@ -189,11 +193,12 @@ flowchart LR
 
 ### 4.5 C3 测试报告
 
-继承 KunpengTest `result.json`（schema `0.6`），字段见 [schema/test-result.schema.json](../../schema/test-result.schema.json) 与 [实测机制架构](../kunpeng-runtime-testing/architecture.md)。
+继承 KunpengTest 报告模型（现行代码写 schema `0.6`；线上 `0.6` 与 `0.5` 共存），字段与实际偏差见 [schema/test-result.schema.json](../../schema/test-result.schema.json)、[实测机制架构](../kunpeng-runtime-testing/architecture.md) 与 [总览 D 清单](../README.md#口径差异与待对齐清单按实际现状刷新)。
 
-- PR 阶段写 `KunpengTest-pr` 的 `openeuler-docker-images-test-pr/`；
-- 合入后写 `KunpengTest` 的 `openeuler-docker-images-test/`；
-- 路径：`<A-Z>/<app>/<version>/<hardware>-<os>-<YYYYMMDDTHHMMSSZ>[-merged].json`。
+- 单一分支 `KunpengTest`，check 与 push 均直接写 `openeuler-docker-images-test/`；路径 `<首字母小写>/<app>/<version>/<hardware>-<os>-<YYYYMMDDTHHMMSSZ>[-merged].json`；
+- check 报告 `PR_merged=false, display=false`；合入后 push 复用该 PR 最新 check 报告写 `-merged.json`（`PR_merged=true, CI_passed=true, display=true`，`test_time` 为合并时刻，`test_cases` 继承，`upstream_supported` 按合入 Dockerfile 重判）；
+- conda 流水线写同一目录，`install_method=conda`，check 阶段 `PR_merged/display=false`，合入后由独立合入检测程序更新；
+- 旧设计中的 `KunpengTest-pr` 分支与 `openeuler-docker-images-test-pr/` 目录**不存在于现行实现**。
 
 ---
 
@@ -205,15 +210,15 @@ flowchart LR
 |---|---|---|
 | 看板服务器 | 上游监控服务、证据包服务 | 定时巡检版本、导出证据包、判级、页面 |
 | 自动升级服务器 | 解析服务（两处）、编排服务、生成服务、验证服务、修复服务 | 证据与资产解析、LLM 编排、生成、校验与修复 |
-| x86_oe2403sp4 | 验证服务 | x86_64 验证节点（构建 / 测试，无推送凭据） |
-| aarch64_oe2403sp4 | 验证服务 | 鲲鹏验证节点（aarch64 构建 / 测试；被测 PR 脚本在此执行，需节点隔离） |
+| Jenkins x86 节点（`openeuler-docker-images` / `conda-ecopkgs`） | 旧流程检查 / 仅安装验证 | 不产出报告（Docker x86 仅门禁；conda x86 仅安装验证） |
+| Jenkins aarch64 节点（`openeuler-docker-images` / `conda-ecopkgs`） | 构建/安装、镜像内测试或 conda 容器验证、报告生成与推送 | 执行 PR 提供的脚本；当前直接持有并使用报告仓库 token（安全整改待办） |
 
 - 看板服务器 ↔ 自动升级服务器：HTTP（C1）；
-- 验证服务向上连解析 / 编排服务，向下部署在两台验证节点；
-- 节点内进程通信；节点之间不共享凭据；
+- Docker CI 代码每次由 `build.sh` / `push.sh` 从 AtomGit `m0_46560176/eulerpublisher@arm-report-index` 克隆安装；conda CI 由 `check.sh` 从 GitCode `m0_46560176/conda-ecopkgs` 克隆；报告写入 GitHub `opensourceways/upstream-dashboard@KunpengTest` 的 `openeuler-docker-images-test/`；
+- 验证服务向上连解析 / 编排服务，向下部署在两台验证节点（4+1 原始设计）；现行落地以 Jenkins job + 节点为准（见实测机制架构）；
 - 被测镜像的 PR 标题安装标记由 CI 读取 GitCode PR API 提取。
 
-> 已知待确认：aarch64 子 job 所在节点是否为专用鲲鹏机器、能否同时覆盖 920/950（见实测机制需求 T-Q01/T-Q02）。
+> 已知待确认：aarch64 子 job 所在节点是否为专用鲲鹏机器、能否同时覆盖 920/950（见实测机制需求 T-Q01）。
 
 ---
 
@@ -229,7 +234,7 @@ sequenceDiagram
     participant B as 自动升级系统
     participant R as openEuler-docker 仓库
     participant C as CI/CD
-    participant T as KunpengTest(-pr)
+    participant T as upstream-dashboard@KunpengTest
     participant DB as 看板报告摄入/判级
 
     RM->>EX: 发现 app 新版本事件
@@ -238,15 +243,15 @@ sequenceDiagram
     B->>B: 生成 / 校验 / 修复（内部顺序见图 6.2）
     B->>R: C2 提交 PR
     R->>C: 触发 check
-    C->>C: 构建镜像 + 功能测试 + triage + 推送镜像
-    C->>T: 上传 check 报告（KunpengTest-pr）
+    C->>C: 构建镜像 + 镜像内 test.sh + 补丁分类判定 + 推送验证镜像
+    C->>T: 直接写 check 报告 openeuler-docker-images-test/（display=false, PR_merged=false）
     T->>DB: 拉取 check 报告 → 仅记录「已测、未合入」
     R->>C: PR 合入触发 push
-    C->>T: 上传 merged 报告（KunpengTest）
+    C->>T: 复用该 PR 最新 check 报告写 -merged.json（display=true, PR_merged=true）
     T->>DB: 拉取 merged 报告 → 合成实测结论、重算当前等级
 ```
 
-**判级只认第 9 步**：check 报告通过但未合入时记 `not_found`，不参与等级合成，避免 PR 未合入就把等级升上去。
+**判级只认合并报告**：check 报告通过但未合入时记 `not_found`，不参与等级合成，避免 PR 未合入就把等级升上去。conda 流水线独立地把 `install_method=conda` 报告写入同一目录，由看板按 `install_method` 区分处理。
 
 ### 6.2 自动升级内部顺序
 
@@ -326,17 +331,17 @@ sequenceDiagram
 
 ### 6.4 报告摄入与判级的内部顺序
 
-1. 轮询 `KunpengTest-pr` 与 `KunpengTest` 分支（或由 CI 事件触发）；
-2. 对每个文件校验 JSON 与 schema（主版本不一致拒收）；
-3. 解析 `software / version / hardware / os / test_time / run_status / CI_passed / PR_merged / display / upstream_supported / unsupported_reasons`；
-4. 版本对齐（核心段相等）；失败按 `blocked`；
-5. 按来源分支 + 硬件 + OS + test_time 选出主环境最佳报告；
+1. 轮询 `upstream-dashboard` 仓库 `KunpengTest` 分支的 `openeuler-docker-images-test/`（或由 CI 事件触发）；
+2. 对每个文件校验 JSON；按 `schema_version` 兼容解析 `0.6` / `0.5`（字段偏差容错：字符串 `unsupported_reasons`、空/`conda` `install_method`、`run_status=missing`、小写分片）；
+3. 解析 `software / version / hardware / os / test_time / run_status / CI_passed / PR_merged / display / upstream_supported / unsupported_reasons / install_method / prid`；
+4. 按 `install_method` 区分生产方（Docker / conda）；版本对齐（核心段相等）；失败按 `blocked`；
+5. 按合并状态（`-merged.json` / `PR_merged=true` 优先）+ 硬件 + OS + `test_time` 选出主环境最佳报告；
 6. 实测证据合成：`kp.rt.runtime_verified = T`；
 7. 等级引擎：读声明 D、实测 T、人工覆盖 → 写当前 C（三值按软件 + 版本保存）；
 8. 差异检测：T 失败 / 等级下降 / 分歧 → 通知 + 工作项；
 9. 记录判级规则版本 `computed_by` 与评估时间。
 
-**降级规则**：仓库不可达 → 保持上一轮；schema 不兼容或解析失败 → 丢弃该报告；人工 `not_applicable` 优先于报告。
+**降级规则**：仓库不可达 → 保持上一轮；schema 不兼容或解析失败 → 丢弃该报告；人工 `not_applicable` 优先于报告；conda 报告（`upstream_supported=false` 且原因为空）不得直接触发「上游不支持」判定。
 
 ---
 
@@ -364,6 +369,10 @@ sequenceDiagram
 | AD-06 | B 只在验证通过后提 PR；修复闭环 | 减少无效 PR，提高成功率 | B 侧生成耗时与算力成本 |
 | AD-07 | AI 只做非确定性部分（生成命令、读错误、修复）；门禁与校验确定化 | 降低随机性，保证门禁可信 | 需要模板、规则与校验脚本持续维护 |
 | AD-08 | 跨系统只有 C1/C2/C3 三个交接物 | 边界清晰，可独立演进 | 契约变更需协调 |
+| AD-09 | 现行 C 侧只有单分支 `KunpengTest`，check 直接写正式目录（`display=false`），合入复用 check 报告写 `-merged`（`display=true`），不重跑测试 | 去掉索引/待定目录与第二分支，简化推送与看板拉取 | 合入态变化未被复测；设计稿的合入重跑未落地 |
+| AD-10 | 现行上游判定改为补丁内容分类（阻塞/非阻塞），非阻塞注记写入 `unsupported_reasons` | 区分上游缺陷、环境适配与部署/测试适配，减少误判 | 与 schema `true→原因空`、`unsupported-rules.md` 不一致（D-02/D-05） |
+| AD-11 | conda 流水线独立实现，报告与 Docker 共用 `openeuler-docker-images-test/`，用 `install_method=conda` 与避让/独立保留规则隔离 | 复用看板目录，不新建消费端 | conda 报告 `upstream_supported=false` 语义待定义（D-Q11） |
+| AD-12 | 现行 Docker CI 代码放在 `eulerpublisher@arm-report-index`，conda CI 入口为 raw `check.sh` | 便于快速迭代测试与报告链路 | 与上游 EulerPublisher 主线分叉，需定期合并；安全基线未落地 |
 
 ---
 
@@ -371,12 +380,15 @@ sequenceDiagram
 
 | 方向 | 说明 | 优先级 |
 |---|---|---|
-| 契约对齐 | schema `0.6`、`unsupported_reasons` 对象化、`skip_reason`、双分支说明统一 | P0 |
-| 报告解析健壮性 | 版本对齐、主环境选择、schema 兼容策略补单测 | P0 |
+| 契约与数据对齐 | 按线上真实形态更新 schema/校验脚本/文档：字符串原因与非阻塞注记、`conda`/空 `install_method`、`run_status=missing`、`hardware=unknown`、小写分片、0.5/0.6 共存、时间格式（D-01～D-12） | P0 |
+| 报告解析健壮性 | 兼容 0.5/0.6 与两种生产方；版本对齐、主环境选择、缺失/异常字段容错补单测；conda 报告不误入上游判定 | P0 |
 | 问题跟踪页面接入 | 聚合接口、5 类写操作、override、审计（见跟踪需求文档） | P0 |
-| 规则回归与版本化 | 抽样集固化、每次规则变更跑回归并记录结果 | P1 |
+| CI 安全基线 | 测试前清理凭据、禁网、资源限制、超时、独立可信发布（见实测机制 T-Q02） | P0 |
+| 规则回归与版本化 | 抽样集固化；补丁分类规则（阻塞/非阻塞/unknown）回归；每次规则变更记录结果与规则版本 | P1 |
+| 语义补齐 | 无脚本可区分、`install_method` 缺省 `unknown`、conda `upstream_supported` 语义、合入是否重跑 | P1 |
+| 历史数据治理 | 清理多 merged、`display` 不一致、0.5 旧报告与旧 `openeuler-conda-test/` 目录 | P1 |
 | 白名单与知识库 | 减少重复误判、提升 B 生成成功率 | P2 |
 | 主环境扩展 | 950 / Ubuntu 是否参与判级需产品确认 | P2 |
 | 可观测 | 巡检、任务、摄入、判级的指标与告警 | P1 |
 
-原始 4+1 视图与全部字段级契约见 [architecture-4plus1.md](../architecture-4plus1.md)；配图源文件位于本目录上级 `docs/`。
+原始 4+1 视图与全部字段级契约见 [architecture-4plus1.md](../architecture-4plus1.md)；现行 CI 与报告仓库见 [总览运行入口](../README.md#现行运行入口实际) 与 [实测机制架构](../kunpeng-runtime-testing/architecture.md)。
