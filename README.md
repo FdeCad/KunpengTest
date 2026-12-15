@@ -94,7 +94,17 @@ python .\scripts\validate_examples.py
 
 ## 相关文档
 
+**机制文档（整理版）**
+
+- [机制文档总览](docs/README.md)：两大机制关系、术语、口径差异清单
+- 上游问题发现机制：[说明](docs/upstream-issue-discovery/README.md) · [需求分析](docs/upstream-issue-discovery/requirements.md) · [架构设计](docs/upstream-issue-discovery/architecture.md)
+- 软件在鲲鹏上的实测机制：[说明](docs/kunpeng-runtime-testing/README.md) · [需求分析](docs/kunpeng-runtime-testing/requirements.md) · [架构设计](docs/kunpeng-runtime-testing/architecture.md)
+- [上游问题跟踪需求文档](上游问题跟踪需求文档.md)
+
+**原始资料**
+
 - [鲲鹏功能测试设计草案（v0.5）](docs/design-kunpeng-functional-test-v0.5.md)
 - [上游问题分析与处理机制](docs/upstream-issue-handling.md)
+- [上游实测闭环架构（4+1）](docs/architecture-4plus1.md)
 - [EulerPublisher PR 校验流水线图](docs/EulerPublisher%20PR%20Validation%20Pipeline-2026-10-28-093825.svg)
 
