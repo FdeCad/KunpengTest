@@ -34,6 +34,7 @@
 | 鲲鹏实测 | [requirements.md](kunpeng-runtime-testing/requirements.md) | 需求分析：目标、范围、功能/非功能需求、验收标准 |
 | 鲲鹏实测 | [architecture.md](kunpeng-runtime-testing/architecture.md) | 架构设计：两条流水线组件、运行视图、部署与信任边界、数据布局、设计决策 |
 | 配套 | [上游问题跟踪需求文档](../上游问题跟踪需求文档.md) | 发现的问题进入人工处理后的页面需求（triage → 上游 PR → 闭环） |
+| 总需求 | [上游实测闭环需求文档](../上游实测闭环需求文档.md) | 贯穿 A 看板 / B 自动升级 / C CI 的端到端需求、契约、验收与差距 |
 | 原始资料 | [architecture-4plus1.md](../docs/architecture-4plus1.md) | 上游实测闭环架构（v2.0）原始设计稿 |
 | 原始资料 | [upstream-issue-handling.md](../docs/upstream-issue-handling.md) | 上游问题分析与处理机制（早期设计） |
 | 原始资料 | [design-kunpeng-functional-test-v0.5.md](../docs/design-kunpeng-functional-test-v0.5.md) | 鲲鹏镜像功能测试设计方案（v0.5，部分未按此实现） |

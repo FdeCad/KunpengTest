@@ -107,6 +107,7 @@ python .\scripts\validate_examples.py
 - 上游问题发现机制：[说明](mechanisms/upstream-issue-discovery/README.md) · [需求分析](mechanisms/upstream-issue-discovery/requirements.md) · [架构设计](mechanisms/upstream-issue-discovery/architecture.md)
 - 软件在鲲鹏上的实测机制：[说明](mechanisms/kunpeng-runtime-testing/README.md) · [需求分析](mechanisms/kunpeng-runtime-testing/requirements.md) · [架构设计](mechanisms/kunpeng-runtime-testing/architecture.md)
 - [上游问题跟踪需求文档](上游问题跟踪需求文档.md)
+- [上游实测闭环需求文档](上游实测闭环需求文档.md)（整合 A 看板 / B 自动升级 / C CI 的端到端需求）
 
 **现行 CI 与报告**
 
